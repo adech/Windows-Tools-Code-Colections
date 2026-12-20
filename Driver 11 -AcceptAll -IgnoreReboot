@@ -1,0 +1,8 @@
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+
+Import-Module PSWindowsUpdate
+Get-WindowsUpdate -MicrosoftUpdate -UpdateType Driver
+
+Install-WindowsUpdate -MicrosoftUpdate -UpdateType Driver -AcceptAll -IgnoreReboot
+
+Get-ExecutionPolicy -List
