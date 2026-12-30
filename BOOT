@@ -1,0 +1,13 @@
+Write-Host "=== INICIANDO REPARO DO WINDOWS ===" -ForegroundColor Cyan
+
+sfc /scannow
+
+DISM /Online /Cleanup-Image /RestoreHealth
+
+chkdsk C: /scan
+
+bcdedit /enum all
+
+Get-Disk | Select-Object Number, FriendlyName, PartitionStyle
+
+Write-Host "=== VERIFICACOES FINALIZADAS ===" -ForegroundColor Green
