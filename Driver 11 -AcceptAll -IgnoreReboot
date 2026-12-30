@@ -1,8 +1,35 @@
+# 1. Liberar scripts temporariamente
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
-Import-Module PSWindowsUpdate
-Get-WindowsUpdate -MicrosoftUpdate -UpdateType Driver
+# 2. Habilitar TLS 1.2
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-Install-WindowsUpdate -MicrosoftUpdate -UpdateType Driver -AcceptAll -IgnoreReboot
+# 3. Instalar o provedor NuGet
+Install-PackageProvider -Name NuGet -Force -ErrorAction Stop
 
-Get-ExecutionPolicy -List
+# 4. Instalar o modulo Windows Update
+Install-Module PSWindowsUpdate -Force -AllowClobber -ErrorAction Stop
+
+# 5. Importar o modulo
+Import-Module PSWindowsUpdate -ErrorAction Stop
+
+# 6. Procurar alteracoes de hardware
+pnputil /scan-devices
+
+# 7. Mostrar o estado da webcam
+Write-Host "`n=== WEBCAM ===" -ForegroundColor Cyan
+Get-PnpDevice -Class Camera,Image |
+    Format-Table Status,FriendlyName,InstanceId -AutoSize
+
+# 8. Procurar e instalar atualizacoes
+Write-Host "`n=== ATUALIZANDO WINDOWS E DRIVERS ===" -ForegroundColor Green
+Get-WindowsUpdate -MicrosoftUpdate -Install -AcceptAll -ErrorAction Stop
+
+# 9. Verificar novamente a webcam
+Write-Host "`n=== VERIFICACAO FINAL DA WEBCAM ===" -ForegroundColor Cyan
+pnputil /scan-devices
+Get-PnpDevice -Class Camera,Image |
+    Format-Table Status,FriendlyName,InstanceId -AutoSize
+
+# 10. Finalizar
+Write-Host "`nProcesso concluido. Reinicie o computador para aplicar as atualizacoes." -ForegroundColor Green
