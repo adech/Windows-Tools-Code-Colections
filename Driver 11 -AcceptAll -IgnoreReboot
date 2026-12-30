@@ -1,35 +1,88 @@
-# 1. Liberar scripts temporariamente
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+# ==========================================
+# ATUALIZACAO DO WINDOWS, DRIVERS E WEBCAM
+# ==========================================
 
-# 2. Habilitar TLS 1.2
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ErrorActionPreference = "Stop"
 
-# 3. Instalar o provedor NuGet
-Install-PackageProvider -Name NuGet -Force -ErrorAction Stop
+try {
+    # 1. Liberar scripts temporariamente
+    Write-Host "`n[1] Configurando PowerShell..." -ForegroundColor Cyan
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
-# 4. Instalar o modulo Windows Update
-Install-Module PSWindowsUpdate -Force -AllowClobber -ErrorAction Stop
+    # 2. Habilitar TLS 1.2
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-# 5. Importar o modulo
-Import-Module PSWindowsUpdate -ErrorAction Stop
+    # 3. Instalar NuGet, se necessario
+    Write-Host "`n[2] Verificando NuGet..." -ForegroundColor Cyan
+    if (-not (Get-PackageProvider -Name NuGet -ErrorAction SilentlyContinue)) {
+        Install-PackageProvider -Name NuGet -Force
+    }
 
-# 6. Procurar alteracoes de hardware
-pnputil /scan-devices
+    # 4. Instalar PSWindowsUpdate, se necessario
+    Write-Host "`n[3] Verificando PSWindowsUpdate..." -ForegroundColor Cyan
+    if (-not (Get-Module -ListAvailable -Name PSWindowsUpdate)) {
+        Install-Module PSWindowsUpdate -Force -AllowClobber
+    }
 
-# 7. Mostrar o estado da webcam
-Write-Host "`n=== WEBCAM ===" -ForegroundColor Cyan
-Get-PnpDevice -Class Camera,Image |
-    Format-Table Status,FriendlyName,InstanceId -AutoSize
+    Import-Module PSWindowsUpdate
 
-# 8. Procurar e instalar atualizacoes
-Write-Host "`n=== ATUALIZANDO WINDOWS E DRIVERS ===" -ForegroundColor Green
-Get-WindowsUpdate -MicrosoftUpdate -Install -AcceptAll -ErrorAction Stop
+    # 5. Procurar alteracoes de hardware
+    Write-Host "`n[4] Verificando dispositivos..." -ForegroundColor Cyan
+    pnputil /scan-devices
 
-# 9. Verificar novamente a webcam
-Write-Host "`n=== VERIFICACAO FINAL DA WEBCAM ===" -ForegroundColor Cyan
-pnputil /scan-devices
-Get-PnpDevice -Class Camera,Image |
-    Format-Table Status,FriendlyName,InstanceId -AutoSize
+    # 6. Verificar webcam
+    Write-Host "`n[5] Verificando webcam..." -ForegroundColor Cyan
 
-# 10. Finalizar
-Write-Host "`nProcesso concluido. Reinicie o computador para aplicar as atualizacoes." -ForegroundColor Green
+    $cameras = @(Get-PnpDevice -Class Camera -ErrorAction SilentlyContinue)
+
+    if ($cameras.Count -gt 0) {
+        $cameras |
+            Format-Table Status,FriendlyName,InstanceId -AutoSize
+    }
+    else {
+        Write-Host "Nenhuma webcam encontrada." -ForegroundColor Yellow
+    }
+
+    # 7. Mostrar driver da webcam
+    Write-Host "`n[6] Informacoes do driver da webcam..." -ForegroundColor Cyan
+
+    Get-CimInstance Win32_PnPSignedDriver |
+        Where-Object {
+            $_.DeviceID -like "USB\VID_0C45&PID_64AB*"
+        } |
+        Select-Object DeviceName,DriverVersion,DriverDate,Manufacturer,InfName |
+        Format-List
+
+    # 8. Atualizar Windows e drivers disponiveis
+    Write-Host "`n[7] Procurando atualizacoes..." -ForegroundColor Green
+
+    Get-WindowsUpdate -MicrosoftUpdate -Install -AcceptAll -ErrorAction Stop
+
+    # 9. Procurar alteracoes de hardware novamente
+    Write-Host "`n[8] Verificando hardware novamente..." -ForegroundColor Cyan
+    pnputil /scan-devices
+
+    # 10. Verificar dispositivos com problemas
+    Write-Host "`n[9] Verificando dispositivos com problemas..." -ForegroundColor Yellow
+
+    $problemas = @(Get-PnpDevice | Where-Object {
+        $_.Status -ne "OK"
+    })
+
+    if ($problemas.Count -gt 0) {
+        $problemas |
+            Format-Table Class,FriendlyName,Status -AutoSize
+    }
+    else {
+        Write-Host "Nenhum problema detectado." -ForegroundColor Green
+    }
+
+    # 11. Finalizar
+    Write-Host "`n==========================================" -ForegroundColor Green
+    Write-Host "VERIFICACAO E ATUALIZACAO CONCLUIDAS!" -ForegroundColor Green
+    Write-Host "Reinicie o computador se houver atualizacoes pendentes." -ForegroundColor Yellow
+    Write-Host "==========================================" -ForegroundColor Green
+}
+catch {
+    Write-Host "`nERRO: $($_.Exception.Message)" -ForegroundColor Red
+}
